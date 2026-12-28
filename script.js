@@ -23,7 +23,6 @@ const predefinedMembers = [
             "নাফিস",
             "রাব্বি-২",
             "ফরহাদ",
-            "ফজলে রাব্বি",
             "আরাফাত",
             "রিফাত",
             "আরিফুল",
@@ -36,8 +35,6 @@ const predefinedMembers = [
             "নাঈম",
             "মাহমুদুল",
             "লক্ষিন্দ্র",
-            "মনির",
-            "রাসেল",
             "সাকিব",
             "রাদিব",
             "মমিনুল",
@@ -51,6 +48,9 @@ const predefinedMembers = [
             "রেজা-১"
         ];
         function loadFromMongo() {
+            if (localStorage.getItem('members') !== null) {
+                return;
+            }
 
             fetch("http://localhost:5000/members")
                 .then(res => res.json())
@@ -69,8 +69,33 @@ const predefinedMembers = [
         let members = JSON.parse(localStorage.getItem('members')) || [];
         const GUEST_MEAL_RATE = 100;
 
+        function syncMemberNames() {
+            localStorage.setItem('memberNames', JSON.stringify(
+                members.map(member => member.name).filter(name => name && name.trim())
+            ));
+        }
+
+        function resetMembersPreservingNames() {
+            const savedNames = JSON.parse(localStorage.getItem('memberNames') || 'null');
+            const names = Array.isArray(savedNames)
+                ? savedNames
+                : members.map(member => member.name).filter(name => name && name.trim());
+
+            members = names.map(name => ({
+                name: name,
+                fineMeals: 0,
+                presentMeals: 0,
+                presentExtra: 0,
+                guestMeals: 0,
+                deposit: 0,
+                paid: false
+            }));
+
+            syncMemberNames();
+        }
+
         // যদি লোকাল স্টোরেজে কোন ডেটা না থাকে, প্রি-ডিফাইন্ড সদস্য লোড করুন
-        if (members.length === 0) {
+        if (members.length === 0 && localStorage.getItem('memberNames') === null) {
             members = predefinedMembers.map(name => ({
                 name: name,
                 fineMeals: 0,
@@ -78,9 +103,11 @@ const predefinedMembers = [
                 presentExtra: 0,
                 guestMeals: 0,
                 deposit: 0,
-                paid: false // নতুন ফিল্ড: পরিশোধ স্ট্যাটাস
+                paid: false
             }));
             saveAllData();
+        } else if (members.length === 0 && localStorage.getItem('memberNames') !== null) {
+            resetMembersPreservingNames();
         }
 
         let currentDate = new Date().toISOString().split('T')[0];
@@ -366,6 +393,7 @@ const predefinedMembers = [
                         members[index][field] = newName.trim();
                         updateTable();
                         saveAllData();
+                        syncMemberNames();
                     }
                 }
                 // যদি সংখ্যাসূচক ফিল্ড হয়
@@ -400,6 +428,7 @@ const predefinedMembers = [
                     members.splice(index, 1);
                     updateTable();
                     saveAllData();
+                    syncMemberNames();
                 }
             }
         });
@@ -419,6 +448,7 @@ const predefinedMembers = [
                 });
                 updateTable();
                 saveAllData();
+                syncMemberNames();
             }
         });
 
@@ -507,16 +537,7 @@ const predefinedMembers = [
         // রিসেট বাটন
         resetBtn.addEventListener('click', () => {
             if (confirm('আপনি কি নিশ্চিত যে আপনি সব ডেটা রিসেট করতে চান? এটি পূর্বের সব ডেটা মুছে ফেলবে।')) {
-                // প্রি-ডিফাইন্ড সদস্য লোড করুন
-                members = predefinedMembers.map(name => ({
-                    name: name,
-                    fineMeals: 0,
-                    presentMeals: 0,
-                    presentExtra: 0,
-                    guestMeals: 0,
-                    deposit: 0,
-                    paid: false
-                }));
+                resetMembersPreservingNames();
 
                 // ইনপুট ফিল্ড রিসেট করুন
                 dateInput.value = currentDate;
@@ -560,6 +581,7 @@ const predefinedMembers = [
         function saveAllData() {
 
             // LocalStorage এ save
+            syncMemberNames();
             localStorage.setItem('members', JSON.stringify(members));
 
             // 👉 MongoDB তে পাঠাবে
@@ -860,16 +882,7 @@ const predefinedMembers = [
             if (confirm('আপনি কি নিশ্চিত যে আপনি সব ডেটা রিসেট করতে চান? এটি পূর্বের সব ডেটা মুছে ফেলবে।')) {
                 saveToHistory(); // রিসেটের আগে ইতিহাস সংরক্ষণ
 
-                // প্রি-ডিফাইন্ড সদস্য লোড করুন
-                members = predefinedMembers.map(name => ({
-                    name: name,
-                    fineMeals: 0,
-                    presentMeals: 0,
-                    presentExtra: 0,
-                    guestMeals: 0,
-                    deposit: 0,
-                    paid: false
-                }));
+                resetMembersPreservingNames();
 
                 dateInput.value = currentDate;
                 managerInput.value = '';
