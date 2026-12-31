@@ -57,7 +57,7 @@ const predefinedMembers = [
                 .then(data => {
                     if (data && data.length) {
                         members = data;
-                        updateTable();
+                        calculateMilRate();
                     }
                 })
                 .catch(() => { });
@@ -115,6 +115,8 @@ const predefinedMembers = [
         // DOM এলিমেন্ট
         const dateInput = document.getElementById('date');
         const managerInput = document.getElementById('manager');
+        const guestMealsInput = document.getElementById('guest-meals');
+        const guestMealTotalDisplay = document.getElementById('guest-meal-total');
         const smallMarketInput = document.getElementById('small-market');
         const bigMarketInput = document.getElementById('big-market');
         const totalMealsInput = document.getElementById('total-meals');
@@ -157,12 +159,16 @@ const predefinedMembers = [
         function loadBasicInfoFromLocalStorage() {
             const savedDate = localStorage.getItem('basicInfo_date');
             const savedManager = localStorage.getItem('basicInfo_manager');
+            const savedGuestMeals = localStorage.getItem('basicInfo_guestMeals');
             const savedSmallMarket = localStorage.getItem('basicInfo_smallMarket');
             const savedBigMarket = localStorage.getItem('basicInfo_bigMarket');
             const savedTotalMeals = localStorage.getItem('basicInfo_totalMeals');
 
             if (savedDate) dateInput.value = savedDate;
             if (savedManager) managerInput.value = savedManager;
+            guestMealsInput.value = savedGuestMeals !== null
+                ? savedGuestMeals
+                : members.reduce((sum, member) => sum + (parseFloat(member.guestMeals) || 0), 0);
             if (savedSmallMarket) smallMarketInput.value = savedSmallMarket;
             if (savedBigMarket) bigMarketInput.value = savedBigMarket;
             if (savedTotalMeals) totalMealsInput.value = savedTotalMeals;
@@ -175,9 +181,14 @@ const predefinedMembers = [
         function saveBasicInfoToLocalStorage() {
             localStorage.setItem('basicInfo_date', dateInput.value);
             localStorage.setItem('basicInfo_manager', managerInput.value);
+            localStorage.setItem('basicInfo_guestMeals', guestMealsInput.value);
             localStorage.setItem('basicInfo_smallMarket', smallMarketInput.value);
             localStorage.setItem('basicInfo_bigMarket', bigMarketInput.value);
             localStorage.setItem('basicInfo_totalMeals', totalMealsInput.value);
+        }
+
+        function getTotalGuestMeals() {
+            return Math.max(0, parseFloat(guestMealsInput.value) || 0);
         }
 
         // থিম পরিবর্তন ফাংশন
@@ -246,9 +257,14 @@ const predefinedMembers = [
         function calculateMilRate() {
             const smallMarket = parseFloat(smallMarketInput.value) || 0;
             const bigMarket = parseFloat(bigMarketInput.value) || 0;
-            const totalMeals = parseFloat(totalMealsInput.value) || 1; // শূন্য দ্বারা বিভাজন এড়াতে
+            const totalMeals = parseFloat(totalMealsInput.value) || 0;
+            const totalGuestMeals = getTotalGuestMeals();
+            const guestMealExpense = totalGuestMeals * GUEST_MEAL_RATE;
+            guestMealTotalDisplay.textContent = guestMealExpense.toFixed(2) + ' টাকা';
 
-            const milRate = (smallMarket + bigMarket) / totalMeals;
+            const milRate = totalMeals > 0
+                ? Math.max(0, smallMarket + bigMarket - guestMealExpense) / totalMeals
+                : 0;
             milRateDisplay.textContent = milRate.toFixed(2) + ' TK';
 
             // মিল রেট পরিবর্তন হলে টেবিল আপডেট করুন
@@ -266,6 +282,11 @@ const predefinedMembers = [
         managerInput.addEventListener('input', () => {
             saveBasicInfoToLocalStorage();
             updatePrintInfo();
+        });
+
+        guestMealsInput.addEventListener('input', () => {
+            saveBasicInfoToLocalStorage();
+            calculateMilRate();
         });
 
         smallMarketInput.addEventListener('input', () => {
@@ -290,7 +311,6 @@ const predefinedMembers = [
             let totalManagerGets = 0;
             let totalPresentMeals = 0;
             let totalFineMeals = 0;
-            let totalGuestMeals = 0;
             let totalDeposit = 0;
             let totalExpense = 0;
             let paidMembers = 0;
@@ -326,7 +346,6 @@ const predefinedMembers = [
 
                 totalPresentMeals += presentMeals;
                 totalFineMeals += fineMeals;
-                totalGuestMeals += guestMeals;
                 totalDeposit += deposit;
                 totalExpense += expense;
 
@@ -364,7 +383,7 @@ const predefinedMembers = [
             totalMembersSpan.textContent = members.length;
             summaryTotalPresentMealsSpan.textContent = totalPresentMeals;
             summaryTotalFineMealsSpan.textContent = totalFineMeals;
-            summaryTotalGuestMealsSpan.textContent = totalGuestMeals;
+            summaryTotalGuestMealsSpan.textContent = getTotalGuestMeals();
             summaryTotalDepositSpan.textContent = totalDeposit.toFixed(2);
             summaryTotalExpenseSpan.textContent = totalExpense.toFixed(2);
             summaryPaidMembersSpan.textContent = paidMembers;
@@ -402,7 +421,11 @@ const predefinedMembers = [
                     if (newValue !== null) {
                         const numValue = parseFloat(newValue) || 0;
                         members[index][field] = numValue;
-                        updateTable();
+                        if (field === 'guestMeals') {
+                            calculateMilRate();
+                        } else {
+                            updateTable();
+                        }
                         saveAllData();
                     }
                 }
@@ -463,19 +486,19 @@ const predefinedMembers = [
         excelBtn.addEventListener('click', () => {
             // মিল রেট পান
             const milRate = parseFloat(milRateDisplay.textContent.replace('TK', '')) || 0;
-            let totalGuestMeals = members.reduce((sum, member) => sum + (member.guestMeals || 0), 0);
+            const totalGuestMeals = getTotalGuestMeals();
 
             // এক্সেল ডেটা প্রস্তুত করুন
             const excelData = [
                 ['মিলের হিসাব রিপোর্ট'],
                 ['তারিখ:', dateInput.value || '-'],
                 ['ম্যানেজার:', managerInput.value || '-'],
+                ['গেস্ট মিল সংখ্যা:', totalGuestMeals],
+                ['গেস্ট মিলের মোট টাকা:', (totalGuestMeals * GUEST_MEAL_RATE).toFixed(2)],
                 ['ছোট বাজার:', smallMarketInput.value || '0'],
                 ['বড় বাজার:', bigMarketInput.value || '0'],
                 ['মোট মিল:', totalMealsInput.value || '0'],
                 ['মিল রেট:', milRate.toFixed(2)],
-                ['মোট গেস্ট মিল:', totalGuestMeals],
-                ['গেস্ট মিল খরচ:', (totalGuestMeals * GUEST_MEAL_RATE).toFixed(2)],
                 [], // খালি সারি
                 ['নাম', 'জরিমানা মিল', 'প্রেজেন্ট মিল', 'ধার/এক্সট্রা (৳)', 'গেস্ট মিল', 'মোট ব্যয়িত মিল', 'জমা টাকা', 'ব্যয় টাকা', 'ফেরত টাকা', 'ম্যানেজার পাবে', 'পরিশোধ স্ট্যাটাস']
             ];
@@ -542,6 +565,7 @@ const predefinedMembers = [
                 // ইনপুট ফিল্ড রিসেট করুন
                 dateInput.value = currentDate;
                 managerInput.value = '';
+                guestMealsInput.value = '';
                 smallMarketInput.value = '';
                 bigMarketInput.value = '';
                 totalMealsInput.value = '';
@@ -552,6 +576,7 @@ const predefinedMembers = [
                 // মৌলিক তথ্য লোকাল স্টোরেজ থেকে ডিলিট করুন
                 localStorage.removeItem('basicInfo_date');
                 localStorage.removeItem('basicInfo_manager');
+                localStorage.removeItem('basicInfo_guestMeals');
                 localStorage.removeItem('basicInfo_smallMarket');
                 localStorage.removeItem('basicInfo_bigMarket');
                 localStorage.removeItem('basicInfo_totalMeals');
@@ -610,6 +635,7 @@ const predefinedMembers = [
                 timestamp: new Date().toISOString(),
                 date: dateInput.value || '',
                 manager: managerInput.value || '',
+                guestMeals: getTotalGuestMeals(),
                 smallMarket: parseFloat(smallMarketInput.value) || 0,
                 bigMarket: parseFloat(bigMarketInput.value) || 0,
                 totalMeals: parseFloat(totalMealsInput.value) || 0,
@@ -739,6 +765,8 @@ const predefinedMembers = [
                     <div class="history-summary">
                         <p><strong>তারিখ:</strong> ${history.date || '-'}</p>
                         <p><strong>ম্যানেজার:</strong> ${history.manager || '-'}</p>
+                        <p><strong>গেস্ট মিল সংখ্যা:</strong> ${history.guestMeals ?? totalGuestMeals}</p>
+                        <p><strong>গেস্ট মিলের মোট টাকা:</strong> ${((history.guestMeals ?? totalGuestMeals) * GUEST_MEAL_RATE).toFixed(2)} TK</p>
                         <p><strong>ছোট বাজার:</strong> ${history.smallMarket} TK</p>
                         <p><strong>বড় বাজার:</strong> ${history.bigMarket} TK</p>
                         <p><strong>মোট মিল:</strong> ${history.totalMeals}</p>
@@ -832,6 +860,7 @@ const predefinedMembers = [
                 // ইতিহাস থেকে ডেটা পুনরুদ্ধার
                 dateInput.value = history.date || '';
                 managerInput.value = history.manager || '';
+                guestMealsInput.value = history.guestMeals ?? history.members?.reduce((sum, member) => sum + (parseFloat(member.guestMeals) || 0), 0) ?? 0;
                 smallMarketInput.value = history.smallMarket || '';
                 bigMarketInput.value = history.bigMarket || '';
                 totalMealsInput.value = history.totalMeals || '';
@@ -886,6 +915,7 @@ const predefinedMembers = [
 
                 dateInput.value = currentDate;
                 managerInput.value = '';
+                guestMealsInput.value = '';
                 smallMarketInput.value = '';
                 bigMarketInput.value = '';
                 totalMealsInput.value = '';
@@ -894,6 +924,7 @@ const predefinedMembers = [
 
                 localStorage.removeItem('basicInfo_date');
                 localStorage.removeItem('basicInfo_manager');
+                localStorage.removeItem('basicInfo_guestMeals');
                 localStorage.removeItem('basicInfo_smallMarket');
                 localStorage.removeItem('basicInfo_bigMarket');
                 localStorage.removeItem('basicInfo_totalMeals');

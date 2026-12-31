@@ -67,6 +67,12 @@
             </div>
 
             <div class="input-group">
+                <label for="guest-meals">গেস্ট মিল সংখ্যা</label>
+                <input type="number" id="guest-meals" min="0" step="1" placeholder="সংখ্যা লিখুন">
+                <div class="mil-rate" id="guest-meal-total" aria-label="গেস্ট মিলের মোট টাকা" aria-live="polite">0.00 টাকা</div>
+            </div>
+
+            <div class="input-group">
                 <label for="small-market">ছোট বাজার (টাকা)</label>
                 <input type="number" id="small-market" placeholder="ছোট বাজারের খরচ">
             </div>
@@ -125,7 +131,7 @@
             <p>মোট সদস্য: <span id="total-members">0</span></p>
             <p>মোট প্রেজেন্ট মিল: <span id="summary-total-present-meals">0</span></p>
             <p>মোট জরিমানা মিল: <span id="summary-total-fine-meals">0</span></p>
-            <p>মোট গেস্ট মিল: <span id="summary-total-guest-meals">0</span></p>
+            <p>গেস্ট মিল সংখ্যা: <span id="summary-total-guest-meals">0</span></p>
             <p>মোট জমা: <span id="summary-total-deposit">0</span> টাকা</p>
             <p>মোট ব্যয়: <span id="summary-total-expense">0</span> টাকা</p>
             <p>পরিশোধিত সদস্য: <span id="summary-paid-members">0</span></p>
